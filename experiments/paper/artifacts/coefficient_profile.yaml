@@ -1,0 +1,35 @@
+# Figure 5: learned interpolation coefficient against depth, split by parameter type.
+includes: [checkpoints/registry_840.yaml]
+
+artifact:
+  id: coefficient_profile
+  paper_ref: "Figure 5, coefficient profile by depth and parameter type"
+
+  provenance: log_verified
+  provenance_notes:
+    - "The figure is drawn from the coefficient files of the three seed-42 fusion runs the
+       registry names (alphawise_n_lwf, alphawise_n_ewc, alphawise_n_icarl), the same runs
+       Table 1 scores, so the profile and the table describe one set of fits."
+    - "The audio branch is GroupNorm throughout and is labeled as such."
+
+  # The two knobs the renderer reads through --config.
+  profile:
+    phases: [1, 2, 3, 4, 5, 6, 7]
+    dpi: 300
+
+  steps:
+    - name: plot
+      command: >-
+        python -m alphawise.analysis.alpha_profile
+        --pairs normal_lwf,normal_ewc,normal_icarl
+        --class-order forward
+        --config experiments/paper/artifacts/coefficient_profile.yaml
+        --out-dir ${results.root}/coefficient_profile
+      inputs:
+        - "${checkpoints.registry.forward.alphawise_n_lwf.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl.root}"
+      outputs:
+        - "${results.root}/coefficient_profile/alpha_type_depth_profile.pdf"
+        - "${results.root}/coefficient_profile/alpha_type_depth_profile.png"
+        - "${results.root}/coefficient_profile/alpha_coefficients.csv"

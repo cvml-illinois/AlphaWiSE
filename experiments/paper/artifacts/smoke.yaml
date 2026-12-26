@@ -1,0 +1,143 @@
+# The whole pipeline on a generated corpus, in minutes, with no AudioSet and no downloads
+# beyond the three assets of scripts/fetch_assets.py.
+#
+# Every stage runs the same code the paper's artifacts run. Only the scale differs: 16
+# classes in 8 phases of 2 instead of 632 in 8 phases of 79, a 12-sample memory instead of
+# 840, and one epoch instead of thirty, phase 0 included. A number produced here is
+# meaningless as a result and is not compared against anything; what it demonstrates is
+# that the stages connect.
+
+paths:
+  checkpoint_root: "${results.root}/smoke/checkpoints"
+  # Pinned here rather than read from ALPHAWISE_BOOTSTRAP and ALPHAWISE_EXTERNAL_CHECKPOINTS,
+  # so the smoke bootstrap never lands beside a real one and the fit reads the smoke runs.
+  bootstrap_root: "${paths.checkpoint_root}/bootstrap"
+  external_checkpoint_root: "${paths.checkpoint_root}"
+
+continual:
+  class_order: forward
+  classes_per_phase: 2
+  memory: {size: 12}
+
+train:
+  epochs: 1
+  batch_size: 4
+  dataloader: {num_workers: 0}
+
+eval:
+  # The real protocol trips a wire below 7000 evaluation samples, since that means the
+  # YouTube id parser silently dropped data. A generated corpus is legitimately smaller.
+  min_eval_samples: 8
+  batch_size: 4
+  num_workers: 0
+
+# The generated corpus, so nothing has to be exported into the environment first. Its clip
+# ids are in neither shipped clip list, so the train split keeps every clip found. The
+# overlays of iCaRL, DER and C-CLIP load after this file and name their own list, so on this
+# corpus they need --set data.train_clips=null.
+data:
+  ontology: "${data.root}/synthetic/train/ontology.json"
+  train_clips: null
+  train:
+    img_root: "${data.root}/synthetic/train/images"
+    wav_root: "${data.root}/synthetic/train/audio"
+    meta_csv: "${data.root}/synthetic/train/segments.csv"
+  eval:
+    img_root: "${data.root}/synthetic/eval/images"
+    wav_root: "${data.root}/synthetic/eval/audio"
+    meta_csv: "${data.root}/synthetic/eval/segments.csv"
+
+artifact:
+  id: smoke
+  paper_ref: "No paper artifact: an end to end check of the pipeline"
+  provenance: synthetic
+
+  # Trained per phase by the train step, and the row contract for the render step.
+  methods: [normal, ewc]
+
+  steps:
+    - name: corpus
+      command: >-
+        python -m alphawise.data.synthetic
+        --out ${data.root}/synthetic --classes 16 --per-class 6 --seed 42
+      outputs: ["${data.root}/synthetic/train/segments.csv",
+                "${data.root}/synthetic/eval/segments.csv"]
+
+    # Phase 0 from the pretrained backbone. train.epochs is set on the command line because
+    # the bootstrap overlay loads after this file. --overwrite-bootstrap lets a rerun replace
+    # the smoke bootstrap, which paths.bootstrap_root keeps apart from any real one.
+    - name: bootstrap
+      command: >-
+        python -m alphawise.train
+        --config experiments/paper/artifacts/smoke.yaml
+        --method bootstrap --class-order forward
+        --seed 42 --set train.epochs=1 --overwrite-bootstrap
+      outputs: ["${paths.bootstrap_root}/forward/phase_0/model_weights_epoch_1.pth"]
+
+    # --overwrite lets a rerun replace the smoke trajectories, as --overwrite-bootstrap does
+    # for the smoke bootstrap.
+    - name: train
+      foreach: methods
+      command: >-
+        python -m alphawise.train
+        --config experiments/paper/artifacts/smoke.yaml
+        --method {item} --class-order forward --phases 1
+        --seed 42 --overwrite
+      inputs: ["${paths.bootstrap_root}/forward/phase_0/model_weights_epoch_1.pth"]
+      outputs: ["${paths.checkpoint_root}/{item}_forward/phase_1/model_weights_epoch_1.pth"]
+
+    # The count of the shipped backbone is a test of its own (tests/paper/test_backbone.py),
+    # so this step checks that the stages connect and leaves the count unchecked. This file
+    # comes after the fusion file, whose include of the registry would otherwise take back
+    # the registry entries this file declares. --overwrite lets a rerun replace the smoke fit.
+    - name: fit
+      command: >-
+        python -m alphawise.fusion.fit
+        --config configs/fusion/normal_ewc.yaml --config experiments/paper/artifacts/smoke.yaml
+        --phases 1
+        --out-dir ${paths.checkpoint_root}/alphawise_n_ewc_forward
+        --set fusion.source.filename=model_weights_epoch_1.pth
+        --set fusion.expected_coefficients=null
+        --set fusion.fit.epochs=2 --set fusion.fit.batch_size=4
+        --set fusion.data.memory_size=12 --set fusion.data.seed=42 --overwrite
+      outputs: ["${paths.checkpoint_root}/alphawise_n_ewc_forward/phase_1/learned_alphas.pth"]
+
+    # --overwrite lets a rerun replace the smoke curves.
+    - name: eval
+      command: >-
+        python -m alphawise.eval.runner
+        --config experiments/paper/artifacts/smoke.yaml
+        --method bootstrap --method normal --method ewc --method alphawise_n_ewc
+        --class-order forward
+        --pool per_phase
+        --seed 42
+        --out ${results.root}/smoke/phase_curves.csv --overwrite
+      outputs: ["${results.root}/smoke/phase_curves.csv"]
+
+    - name: validate_transfer
+      command: >-
+        python -m alphawise.eval.transfer validate
+        --curves ${results.root}/smoke/phase_curves.csv
+        --bootstrap-method bootstrap
+      outputs: []
+
+    - name: render
+      command: >-
+        python -m alphawise.analysis.tables results
+        --curves ${results.root}/smoke/phase_curves.csv
+        --config experiments/paper/artifacts/smoke.yaml
+        --out-dir ${results.root}/smoke
+      outputs:
+        - "${results.root}/smoke/continual_results.csv"
+        - "${results.root}/smoke/continual_results.md"
+        - "${results.root}/smoke/continual_results.tex"
+
+# The smoke corpus is regenerated on every run, so there is nothing stable to compare
+# against and --verify checks that each stage produced its declared outputs instead.
+checkpoints:
+  registry:
+    forward:
+      bootstrap: {root: "${paths.bootstrap_root}/forward", filename: model_weights_epoch_1.pth, phases: [0]}
+      normal: {root: "${paths.checkpoint_root}/normal_forward", filename: model_weights_epoch_1.pth, phases: [1]}
+      ewc: {root: "${paths.checkpoint_root}/ewc_forward", filename: model_weights_epoch_1.pth, phases: [1]}
+      alphawise_n_ewc: {root: "${paths.checkpoint_root}/alphawise_n_ewc_forward", filename: learnable_wiseft_model.pth, phases: [1]}

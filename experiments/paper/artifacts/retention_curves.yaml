@@ -1,0 +1,36 @@
+# Figure 3: retention curves, accuracy against phase, one panel per retrieval direction.
+includes: [main_comparison.yaml]
+
+artifact:
+  id: retention_curves
+  paper_ref: "Figure 3, retention curves at 840 exemplars"
+
+  # The renderer is fully offline and deterministic, but it draws Table 1's numbers and
+  # therefore inherits Table 1's provenance. Run the main_comparison artifact first: this
+  # one consumes its curves CSV rather than paying for a second evaluation pass. The
+  # figure draws the eleven series of alphawise/analysis/curves.py and leaves the other
+  # rows of that CSV out.
+  provenance: log_verified
+  provenance_notes:
+    - "The AlphaWiSE curves are the mean over the five fitting seeds of Table 1, drawn
+       with a band of one sample standard deviation; the gaps the caption quotes are the
+       renderer's own annotation of the final phase."
+    - "Series styling and legend labels come from alphawise/analysis/curves.py and
+       alphawise/naming.py, the same tables the renderer of Table 1 reads, so the legend
+       cannot drift from the table rows."
+
+  steps:
+    - name: plot
+      command: >-
+        python -m alphawise.analysis.curves
+        --curves ${results.root}/main_comparison/phase_curves_840.csv
+        --config experiments/paper/artifacts/retention_curves.yaml
+        --out-dir ${results.root}/retention_curves
+        --basename retention_840
+        --class-order forward
+      inputs: ["${results.root}/main_comparison/phase_curves_840.csv"]
+      outputs:
+        - "${results.root}/retention_curves/retention_840_r1.pdf"
+        - "${results.root}/retention_curves/retention_840_r1.png"
+        - "${results.root}/retention_curves/retention_840_map.pdf"
+        - "${results.root}/retention_curves/retention_840_map.png"

@@ -1,0 +1,141 @@
+# Table 1: nineteen rows x three retrieval directions, averaged over phases and at the last
+# phase, in the 840-exemplar setting; the AlphaWiSE rows are five-seed means.
+# The additional registry adds the keys of the merging and learned-coefficient rows on top of
+# checkpoints/registry_840.yaml.
+includes: [../../analysis/configs/registry.yaml]
+
+artifact:
+  id: main_comparison
+  paper_ref: "Table 1, continual results at 840 exemplars"
+
+  # One of log_verified or reconstructed, for the whole artifact. reconstructed means at
+  # least one number in it comes from a setting that no surviving log records.
+  provenance: log_verified
+  provenance_notes:
+    - "Every cell is rendered by this pipeline from the runner's curves CSV. The continual
+       baselines, the merging rules and the WiSE-FT rows are single checkpoints scored by the
+       runner; the three AlphaWiSE rows are means over five fits, see fusion_rows. Where the
+       paper prints a baseline cell from an evaluation of the same checkpoint by another
+       script, the two agree to within 0.0013."
+    - "N, the plain sequential fine-tuning endpoint, is a row of the table: every fusion is
+       read against both of its endpoints, and the renderer prints each AlphaWiSE row's
+       gain over the better endpoint beneath it."
+    - "The checkpoints of the rows after N are written by the commands of
+       experiments/analysis/README.md (merging rules, learned global
+       coefficient) and of experiments/README.md (fixed blends, AlphaWiSE fits)."
+
+  # The fused rows: the coefficient fit repeated under five fitting seeds, everything
+  # else at the defaults of configs/fusion/_base.yaml.
+  fusion_rows:
+    fit: {epochs: 150, batch_size: 64, optimizer: adam, lr: 1.0e-3, init_alpha: 0.5}
+    seeds: [42, 0, 1, 2, 3]
+    provenance: log_verified
+    evidence: "Each fit is one invocation of python -m alphawise.fusion.fit with
+      fusion.data.seed set to the seed; the runner scores each fit and the table row is
+      the mean and sample standard deviation over the five."
+
+  # The nineteen rows of the table, in its order. The render step reads this list through
+  # --config, so it is the row contract, not documentation.
+  methods:
+    - lwf
+    - ewc
+    - der
+    - icarl
+    - cclip
+    - normal
+    - taskarith_n_ewc_l075
+    - ties_n_ewc
+    - fisher_n_ewc
+    - magmax_n_ewc
+    - wiseft_n_ewc
+    - wiseft_n_lwf
+    - wiseft_n_icarl
+    - wiseft_learned_n_ewc
+    - wiseft_learned_n_lwf
+    - wiseft_learned_n_icarl
+    - alphawise_n_ewc
+    - alphawise_n_lwf
+    - alphawise_n_icarl
+
+  # Rows averaged over their fitting seeds: the registry keys of the runs behind each.
+  seed_runs:
+    alphawise_n_ewc: [alphawise_n_ewc, alphawise_n_ewc_s0, alphawise_n_ewc_s1, alphawise_n_ewc_s2, alphawise_n_ewc_s3]
+    alphawise_n_lwf: [alphawise_n_lwf, alphawise_n_lwf_s0, alphawise_n_lwf_s1, alphawise_n_lwf_s2, alphawise_n_lwf_s3]
+    alphawise_n_icarl: [alphawise_n_icarl, alphawise_n_icarl_s0, alphawise_n_icarl_s1, alphawise_n_icarl_s2, alphawise_n_icarl_s3]
+
+  steps:
+    # One invocation, one CSV: the runner takes --method repeatedly and stamps each
+    # registry key into the rows it writes. Keep this flag list equal to artifact.methods,
+    # with each row of artifact.seed_runs replaced by the runs it names. Train phases come
+    # from each registry entry (1..7; the bootstrap is its own entry and is not a Table 1
+    # row), and each checkpoint is scored over the phases it has seen, which is the
+    # protocol of the Average columns; --seen-phases-only skips the cells above the
+    # diagonal, which neither this table nor Figure 3 reads.
+    - name: eval_phase_curves
+      command: >-
+        python -m alphawise.eval.runner
+        --config experiments/paper/artifacts/main_comparison.yaml
+        --method lwf --method ewc --method der --method icarl --method cclip --method normal
+        --method taskarith_n_ewc_l075 --method ties_n_ewc --method fisher_n_ewc
+        --method magmax_n_ewc --method wiseft_n_ewc --method wiseft_n_lwf --method wiseft_n_icarl
+        --method wiseft_learned_n_ewc --method wiseft_learned_n_lwf --method wiseft_learned_n_icarl
+        --method alphawise_n_ewc --method alphawise_n_ewc_s0 --method alphawise_n_ewc_s1
+        --method alphawise_n_ewc_s2 --method alphawise_n_ewc_s3 --method alphawise_n_lwf
+        --method alphawise_n_lwf_s0 --method alphawise_n_lwf_s1 --method alphawise_n_lwf_s2
+        --method alphawise_n_lwf_s3 --method alphawise_n_icarl --method alphawise_n_icarl_s0
+        --method alphawise_n_icarl_s1 --method alphawise_n_icarl_s2 --method alphawise_n_icarl_s3
+        --class-order forward
+        --pool per_phase
+        --seen-phases-only
+        --seed 42
+        --out ${results.root}/main_comparison/phase_curves_840.csv
+      inputs:
+        - "${paths.assets_root}/ViT_CLIP.pt"
+        - "${paths.assets_root}/ESRNXFBSP.pt"
+        - "${paths.assets_root}/bpe_simple_vocab_16e6.txt.gz"
+        - "${data.ontology}"
+        - "${data.eval.img_root}"
+        - "${data.eval.wav_root}"
+        - "${data.eval.meta_csv}"
+        - "${checkpoints.registry.forward.lwf.root}"
+        - "${checkpoints.registry.forward.ewc.root}"
+        - "${checkpoints.registry.forward.der.root}"
+        - "${checkpoints.registry.forward.icarl.root}"
+        - "${checkpoints.registry.forward.cclip.root}"
+        - "${checkpoints.registry.forward.normal.root}"
+        - "${checkpoints.registry.forward.taskarith_n_ewc_l075.root}"
+        - "${checkpoints.registry.forward.ties_n_ewc.root}"
+        - "${checkpoints.registry.forward.fisher_n_ewc.root}"
+        - "${checkpoints.registry.forward.magmax_n_ewc.root}"
+        - "${checkpoints.registry.forward.wiseft_n_ewc.root}"
+        - "${checkpoints.registry.forward.wiseft_n_lwf.root}"
+        - "${checkpoints.registry.forward.wiseft_n_icarl.root}"
+        - "${checkpoints.registry.forward.wiseft_learned_n_ewc.root}"
+        - "${checkpoints.registry.forward.wiseft_learned_n_lwf.root}"
+        - "${checkpoints.registry.forward.wiseft_learned_n_icarl.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s3.root}"
+        - "${checkpoints.registry.forward.alphawise_n_lwf.root}"
+        - "${checkpoints.registry.forward.alphawise_n_lwf_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_lwf_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_lwf_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_lwf_s3.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_icarl_s3.root}"
+      outputs: ["${results.root}/main_comparison/phase_curves_840.csv"]
+    - name: render
+      command: >-
+        python -m alphawise.analysis.tables results
+        --curves ${results.root}/main_comparison/phase_curves_840.csv
+        --config experiments/paper/artifacts/main_comparison.yaml
+        --out-dir ${results.root}/main_comparison
+      outputs:
+        - "${results.root}/main_comparison/continual_results.csv"
+        - "${results.root}/main_comparison/continual_results.md"
+        - "${results.root}/main_comparison/continual_results.tex"

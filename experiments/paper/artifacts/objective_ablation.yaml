@@ -1,0 +1,143 @@
+# Table 2: the same fused pair refitted under four coefficient objectives, five fitting
+# seeds each, evaluated on all three retrieval directions.
+includes: [checkpoints/registry_840.yaml, fusion/normal_ewc.yaml]
+
+artifact:
+  id: objective_ablation
+  paper_ref: "Table 2, cross objective results"
+
+  provenance: log_verified
+  provenance_notes:
+    - "All four rows are fitted at one batch size, 64, and every row is the mean over the
+       five fitting seeds of Table 1, so the table varies the coefficient objective and
+       nothing else. The joint row is Table 1's AlphaWiSE (N+EWC) row, read from the same
+       five runs."
+    - "The objective the fitting code minimizes sums the two directed cross entropies of
+       every modality pair the row fits, divides the sum by factorial of the number of
+       those pairs (6 for the joint objective, 1 for a single pair), and adds an
+       unnormalized time-frequency regularizer of the audio front end whenever audio is
+       present, so the i2t row is the only one without that term. The joint objective is
+       therefore the mean of its six directed terms plus the regularizer, and a single pair
+       is the sum of its two. fusion.fit.loss_normalization=paper_eq3 multiplies the whole
+       loss, the regularizer included, by factorial(k) / 2k for k pairs, which turns the
+       summed cross entropies into their mean."
+
+  # One fit per (objective, seed); the joint rows are Table 1's alphawise_n_ewc runs.
+  rows:
+    - {id: a2t_s42, overlay: fusion/objective_a2t.yaml, seed: 42}
+    - {id: a2t_s0, overlay: fusion/objective_a2t.yaml, seed: 0}
+    - {id: a2t_s1, overlay: fusion/objective_a2t.yaml, seed: 1}
+    - {id: a2t_s2, overlay: fusion/objective_a2t.yaml, seed: 2}
+    - {id: a2t_s3, overlay: fusion/objective_a2t.yaml, seed: 3}
+    - {id: i2a_s42, overlay: fusion/objective_i2a.yaml, seed: 42}
+    - {id: i2a_s0, overlay: fusion/objective_i2a.yaml, seed: 0}
+    - {id: i2a_s1, overlay: fusion/objective_i2a.yaml, seed: 1}
+    - {id: i2a_s2, overlay: fusion/objective_i2a.yaml, seed: 2}
+    - {id: i2a_s3, overlay: fusion/objective_i2a.yaml, seed: 3}
+    - {id: i2t_s42, overlay: fusion/objective_i2t.yaml, seed: 42}
+    - {id: i2t_s0, overlay: fusion/objective_i2t.yaml, seed: 0}
+    - {id: i2t_s1, overlay: fusion/objective_i2t.yaml, seed: 1}
+    - {id: i2t_s2, overlay: fusion/objective_i2t.yaml, seed: 2}
+    - {id: i2t_s3, overlay: fusion/objective_i2t.yaml, seed: 3}
+
+  # The row contract for the render step, read through --config.
+  methods:
+    - alphawise_n_ewc_obj_a2t
+    - alphawise_n_ewc_obj_i2a
+    - alphawise_n_ewc_obj_i2t
+    - alphawise_n_ewc_obj_joint
+
+  # Table 2 prints the Average columns only, under the paper's row heading.
+  table:
+    aggregations: [avg]
+    row_header: Coefficient objective
+
+  # Rows averaged over their fitting seeds: the registry keys of the runs behind each.
+  seed_runs:
+    alphawise_n_ewc_obj_a2t: [alphawise_n_ewc_obj_a2t_s42, alphawise_n_ewc_obj_a2t_s0, alphawise_n_ewc_obj_a2t_s1, alphawise_n_ewc_obj_a2t_s2, alphawise_n_ewc_obj_a2t_s3]
+    alphawise_n_ewc_obj_i2a: [alphawise_n_ewc_obj_i2a_s42, alphawise_n_ewc_obj_i2a_s0, alphawise_n_ewc_obj_i2a_s1, alphawise_n_ewc_obj_i2a_s2, alphawise_n_ewc_obj_i2a_s3]
+    alphawise_n_ewc_obj_i2t: [alphawise_n_ewc_obj_i2t_s42, alphawise_n_ewc_obj_i2t_s0, alphawise_n_ewc_obj_i2t_s1, alphawise_n_ewc_obj_i2t_s2, alphawise_n_ewc_obj_i2t_s3]
+    alphawise_n_ewc_obj_joint: [alphawise_n_ewc, alphawise_n_ewc_s0, alphawise_n_ewc_s1, alphawise_n_ewc_s2, alphawise_n_ewc_s3]
+
+  steps:
+    # One fit per (objective, seed), each into its own run directory so no two rows can
+    # overwrite each other; batch size and epochs are the defaults of fusion/_base.yaml.
+    - name: fit_coefficients
+      foreach: rows
+      command: >-
+        python -m alphawise.fusion.fit
+        --config configs/fusion/normal_ewc.yaml
+        --config configs/{item.overlay}
+        --set fusion.data.seed={item.seed}
+        --out-dir ${paths.checkpoint_root}/alphawise_n_ewc_obj_{item.id}_forward
+      inputs:
+        - "${paths.assets_root}/ViT_CLIP.pt"
+        - "${paths.assets_root}/ESRNXFBSP.pt"
+        - "${paths.assets_root}/bpe_simple_vocab_16e6.txt.gz"
+        - "${data.ontology}"
+        - "${data.train.img_root}"
+        - "${data.train.wav_root}"
+        - "${data.train.meta_csv}"
+        - "${checkpoints.registry.forward.normal.root}"
+        - "${checkpoints.registry.forward.ewc.root}"
+      outputs:
+        - "${paths.checkpoint_root}/alphawise_n_ewc_obj_{item.id}_forward/phase_7/learnable_wiseft_model.pth"
+
+    - name: eval
+      command: >-
+        python -m alphawise.eval.runner
+        --config experiments/paper/artifacts/objective_ablation.yaml
+        --method alphawise_n_ewc_obj_a2t_s42 --method alphawise_n_ewc_obj_a2t_s0
+        --method alphawise_n_ewc_obj_a2t_s1 --method alphawise_n_ewc_obj_a2t_s2
+        --method alphawise_n_ewc_obj_a2t_s3 --method alphawise_n_ewc_obj_i2a_s42
+        --method alphawise_n_ewc_obj_i2a_s0 --method alphawise_n_ewc_obj_i2a_s1
+        --method alphawise_n_ewc_obj_i2a_s2 --method alphawise_n_ewc_obj_i2a_s3
+        --method alphawise_n_ewc_obj_i2t_s42 --method alphawise_n_ewc_obj_i2t_s0
+        --method alphawise_n_ewc_obj_i2t_s1 --method alphawise_n_ewc_obj_i2t_s2
+        --method alphawise_n_ewc_obj_i2t_s3 --method alphawise_n_ewc --method alphawise_n_ewc_s0
+        --method alphawise_n_ewc_s1 --method alphawise_n_ewc_s2 --method alphawise_n_ewc_s3
+        --class-order forward
+        --pool per_phase
+        --seed 42
+        --out ${results.root}/objective_ablation/phase_curves.csv
+      inputs:
+        - "${paths.assets_root}/ViT_CLIP.pt"
+        - "${paths.assets_root}/ESRNXFBSP.pt"
+        - "${paths.assets_root}/bpe_simple_vocab_16e6.txt.gz"
+        - "${data.ontology}"
+        - "${data.eval.img_root}"
+        - "${data.eval.wav_root}"
+        - "${data.eval.meta_csv}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_a2t_s42.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_a2t_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_a2t_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_a2t_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_a2t_s3.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2a_s42.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2a_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2a_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2a_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2a_s3.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2t_s42.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2t_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2t_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2t_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_obj_i2t_s3.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s0.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s1.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s2.root}"
+        - "${checkpoints.registry.forward.alphawise_n_ewc_s3.root}"
+      outputs: ["${results.root}/objective_ablation/phase_curves.csv"]
+
+    - name: render
+      command: >-
+        python -m alphawise.analysis.tables results
+        --curves ${results.root}/objective_ablation/phase_curves.csv
+        --config experiments/paper/artifacts/objective_ablation.yaml
+        --out-dir ${results.root}/objective_ablation
+      inputs: ["${results.root}/objective_ablation/phase_curves.csv"]
+      outputs:
+        - "${results.root}/objective_ablation/continual_results.csv"
+        - "${results.root}/objective_ablation/continual_results.md"
+        - "${results.root}/objective_ablation/continual_results.tex"

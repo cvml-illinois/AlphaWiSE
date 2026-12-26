@@ -1,0 +1,57 @@
+# Class-incremental ImageNet-R on CLIP ViT-B/16 (Table 5 of the paper, Appendix J): 200
+# classes in 10 tasks of 20 over a seeded class permutation, the 30k images split 80/20 with
+# the seed into 24,000 train and 6,000 test (ImageNet-R ships no split; this is the
+# DualPrompt / MagMax split), and after every task zero-shot classification over the prompts
+# of every class seen so far (no task identity). Training is the MagMax (ECCV 2024) recipe:
+# only the image encoder is fine-tuned, against the frozen zero-shot head of the current
+# task's classes, with cross-entropy.
+#
+# data_root must hold the class folders at <data_root>/imagenet-r/imagenet-r/<wnid>/*.jpg and
+# the class list <data_root>/imagenet-r/wnid_to_name.txt (one "wnid<TAB>class name" line per
+# class). backbone_checkpoint null resolves to the ViT-B-16.pt asset under ALPHAWISE_ASSETS
+# (python scripts/fetch_assets.py ViT-B-16.pt).
+# The ViT-L/14 block of Table 5 runs this file unchanged with two overrides on every command:
+# --set backbone_checkpoint=${ALPHAWISE_ASSETS:-assets}/ViT-L-14.pt (fetched by
+# python scripts/fetch_assets.py ViT-L-14.pt) and --set num_workers=14. Each loader worker
+# seeds its augmentations with seed + worker id, so the worker count is part of a run.
+#
+# Both roots are relative to the repository root. scripts/run_continual_cls.sh derives them
+# from ALPHAWISE_DATA_ROOT and ALPHAWISE_RESULTS (the variables the audio pipeline honors), or
+# pass --set data_root=... --set output_root=... on any command.
+
+benchmark: imagenet_r
+num_tasks: 10
+data_root: data/continual_cls
+output_root: results/continual_cls_imagenet_r
+seed: 42
+resolution: 224
+backbone_checkpoint: null
+
+# Training: AdamW with cosine decay on the image encoder only; the text tower and the
+# temperature stay pretrained, weights carry over from task to task and are never reset.
+optimizer: adamw
+lr: 1.0e-5
+weight_decay: 0.1
+batch_size: 128
+epochs: 10
+amp: true
+num_workers: 8
+
+# EWC: lambda is MagMax's value for this recipe. The Fisher is the diagonal empirical Fisher
+# of the cross-entropy on fisher_batches minibatches of the task just finished, and the
+# (anchor, Fisher) snapshots accumulate over tasks (alphawise/continual_clip/ewc.py).
+ewc_lambda: 1.0e+6
+fisher_batches: 100
+
+# Fitting set for the learned coefficients at every task: a class-balanced exemplar memory of
+# the earlier tasks (memory_size images, training split only) plus a class-balanced draw of
+# the current task (current_draw images), scored by the frozen zero-shot head of the classes
+# present. Adam on the coefficient logits only, both endpoints frozen, initialized at init_alpha.
+memory_size: 1000
+current_draw: 500
+alpha_batch_size: 64
+alpha_lr: 1.0e-3
+alpha_epochs: 50
+init_alpha: 0.5
+
+eval_batch_size: 256

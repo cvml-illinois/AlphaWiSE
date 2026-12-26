@@ -1,0 +1,75 @@
+# Shared settings for post hoc interpolation of two frozen checkpoints.
+#
+# source.un is the plastic endpoint, weighted by alpha; source.reg is the stability
+# endpoint, weighted by 1 - alpha, as in Eq. 1 of the paper. The slot is a role, not a
+# method: every coefficient file the fit writes reports alpha as the weight of source.un.
+includes: [checkpoints/registry_840.yaml]
+
+fusion:
+  # One sigmoid-bounded coefficient per parameter tensor, 499 of them, the tensor-wise
+  # class of the paper. Table 4 compares it with the global, type-wise, layer-wise and
+  # element-wise classes.
+  # Where fitting starts: beta = 0, alpha = 0.5 for every tensor.
+  init_alpha: 0.5
+  # Fixed-coefficient (WiSE-FT) baseline switch: a value in (0, 1) blends every tensor
+  # at that constant, reaches the blend directly, and requires fit.epochs: 0. null means
+  # the coefficients are fitted instead.
+  alpha: null
+  phases: [1, 2, 3, 4, 5, 6, 7]
+  # The parameter tensors, and so the coefficients, of the shipped backbone. The fit stops
+  # when the endpoints hold another count; null turns the check off for another backbone.
+  expected_coefficients: 499
+
+  source:
+    # Plastic endpoint (theta_un), multiplied by alpha.
+    un: {method: null, root: null, path: null}
+    # Stability endpoint (theta_reg), multiplied by 1 - alpha.
+    reg: {method: null, root: null, path: null}
+    # Each endpoint reads <root>/phase_<p>/<filename>, and null takes the highest
+    # model_weights_epoch_<N>.pth there. An endpoint whose path is set, a template in
+    # which {phase} stands for the phase number, reads that file instead; an overlay or
+    # --set fusion.source.un.path=... sets it.
+    filename: model_weights_epoch_30.pth
+
+  fit:
+    # Which retrieval directions the coefficient objective sees. Each is symmetric, so
+    # a2t optimizes audio to text and text to audio together.
+    # One of: joint, a2t, i2a, i2t.
+    directions: joint
+    # 150 epochs at batch size 64, the protocol of the paper's Section 4.1; every
+    # AlphaWiSE row of the paper's Tables 1 to 3 is the mean over fits at these settings
+    # under five values of data.seed. Batch size sets the number of in-batch negatives of
+    # the contrastive objective, so it is part of the protocol, not a throughput knob.
+    epochs: 150
+    batch_size: 64
+    # Adam; the optimizer identity is fixed in alphawise/fusion/fit.py.
+    optimizer:
+      lr: 1.0e-3
+    # The objective is the backbone's own loss on the fused model (the paper's Appendix
+    # D): the summed directed cross entropies of the modality pairs present, divided by
+    # factorial(number of pairs present), so joint is the mean of its six directed terms
+    # and a2t, i2a and i2t the sum of their two, plus the audio encoder's kernel-norm
+    # penalty whenever audio is part of the objective. legacy_audioclip keeps that loss;
+    # paper_eq3 multiplies the whole loss by factorial(pairs) / (2 * pairs), the penalty
+    # included. The penalty has no off switch, so legacy is audio_ttf_term's only value.
+    loss_normalization: legacy_audioclip  # or: paper_eq3
+    audio_ttf_term: legacy
+
+  data:
+    memory_size: "${continual.memory.size}"
+    # The coefficients are fitted on the exemplar memory plus a class-balanced draw of
+    # memory_size / phase samples from the current phase, 1680 samples at phase 1 down
+    # to 960 at phase 7: the fitting set of the paper's Section 4.1 and Appendix D (see
+    # alphawise/data/fusion_memory.py).
+    balance_current: true
+    # Seeds the current-phase draw, the minibatch order and the audio augmentation. The
+    # paper reports every AlphaWiSE row of Tables 1 to 3 as the mean over seeds 42, 0, 1,
+    # 2 and 3; 42 is the default. null leaves the fit unseeded.
+    seed: 42
+
+  output:
+    # Written under the --out-dir passed to python -m alphawise.fusion.fit, one
+    # phase_<n> subdirectory per phase. The model filename is the one the checkpoint
+    # registry expects for every fused run.
+    model_filename: learnable_wiseft_model.pth
+    alphas_filename: learned_alphas.pth

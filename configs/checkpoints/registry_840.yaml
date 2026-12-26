@@ -1,0 +1,91 @@
+# The 840-exemplar checkpoint registry: the map from a method key to the run directory
+# holding its phase_<p> checkpoints. Every run in it uses the 840-exemplar memory.
+#
+# An entry names its checkpoints by root, a run directory, or by path, a template in which
+# {phase} stands for the phase number. A path wins over root and filename.
+#
+# Every root is <key>_<class order> under the root its producing command writes to, so the
+# commands of the README chain with no extra flag when run from the repository root.
+# python -m alphawise.train writes ${paths.checkpoint_root}/<method>_<class order>, and the
+# trajectory entries read it through ${paths.external_checkpoint_root}, which is the same
+# root unless ALPHAWISE_EXTERNAL_CHECKPOINTS names a copy trained elsewhere. The fused
+# entries read ${paths.checkpoint_root}/<key>_<class order>, the --out-dir the README passes
+# to python -m alphawise.fusion.fit. A config overlay can point any single entry elsewhere.
+#
+# filename: null means "take the highest numbered model_weights_epoch_<N>.pth present"; at
+# phase 0 a plain model_weights.pth is taken first, as the trainer reads its bootstrap.
+#
+# Every method entry declares phases 1..7, the trained phases the paper reports. Phase 0
+# is the shared bootstrap, written by python -m alphawise.train --method bootstrap, and has
+# its own entry per class order, so no method's average includes it. Forward transfer is
+# measured against the bootstrap entry, the checkpoint every trajectory of that class
+# order starts from.
+#
+# Every AlphaWiSE row of Tables 1 to 3 of the paper is the mean over five coefficient
+# fits that differ only in fusion.data.seed (42, the default, and 0 to 3). The
+# unsuffixed key of a Table 1 fusion is the seed-42 fit, its _s<seed> keys are the
+# other four, and the artifact configs list the five together under artifact.seed_runs
+# so the renderers average them.
+checkpoints:
+  # New method keys are added here, not in base.yaml, so overrides may create them.
+  __open__: true
+  # The filename python -m alphawise.fusion.fit gives every fused checkpoint
+  # (fusion.output.model_filename).
+  alphawise_filename: learnable_wiseft_model.pth
+  registry:
+    forward:
+      bootstrap: {root: "${paths.bootstrap_root}/forward", filename: null, phases: [0]}
+      normal: {root: "${paths.external_checkpoint_root}/normal_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      lwf: {root: "${paths.external_checkpoint_root}/lwf_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      ewc: {root: "${paths.external_checkpoint_root}/ewc_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      der: {root: "${paths.external_checkpoint_root}/der_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      icarl: {root: "${paths.external_checkpoint_root}/icarl_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      cclip: {root: "${paths.external_checkpoint_root}/cclip_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      # The Table 1 fusions, fitted by python -m alphawise.fusion.fit at the defaults of
+      # configs/fusion/_base.yaml (150 epochs, batch 64, Adam 1e-3, alpha 0.5): one entry
+      # per fitting seed, the seed-42 fit unsuffixed.
+      alphawise_n_ewc: {root: "${paths.checkpoint_root}/alphawise_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_s0: {root: "${paths.checkpoint_root}/alphawise_n_ewc_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_s1: {root: "${paths.checkpoint_root}/alphawise_n_ewc_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_s2: {root: "${paths.checkpoint_root}/alphawise_n_ewc_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_s3: {root: "${paths.checkpoint_root}/alphawise_n_ewc_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl: {root: "${paths.checkpoint_root}/alphawise_n_icarl_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl_s0: {root: "${paths.checkpoint_root}/alphawise_n_icarl_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl_s1: {root: "${paths.checkpoint_root}/alphawise_n_icarl_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl_s2: {root: "${paths.checkpoint_root}/alphawise_n_icarl_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl_s3: {root: "${paths.checkpoint_root}/alphawise_n_icarl_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_lwf: {root: "${paths.checkpoint_root}/alphawise_n_lwf_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_lwf_s0: {root: "${paths.checkpoint_root}/alphawise_n_lwf_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_lwf_s1: {root: "${paths.checkpoint_root}/alphawise_n_lwf_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_lwf_s2: {root: "${paths.checkpoint_root}/alphawise_n_lwf_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_lwf_s3: {root: "${paths.checkpoint_root}/alphawise_n_lwf_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # The fixed blends: python -m alphawise.fusion.fit --config configs/fusion/wiseft_half.yaml
+      # with fusion.source.reg set to the stability endpoint, so each blend shares that
+      # endpoint with its baseline row by construction.
+      wiseft_n_ewc: {root: "${paths.checkpoint_root}/wiseft_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      wiseft_n_icarl: {root: "${paths.checkpoint_root}/wiseft_n_icarl_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      wiseft_n_lwf: {root: "${paths.checkpoint_root}/wiseft_n_lwf_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # The Table 2 refits of the N+EWC pair under the three single-direction objectives,
+      # five fitting seeds each; the joint row is Table 1's alphawise_n_ewc fits. They are
+      # produced locally by `python experiments/paper/reproduce.py --artifact
+      # objective_ablation`, so their roots sit under the local checkpoint root.
+      alphawise_n_ewc_obj_a2t_s42: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_a2t_s42_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_a2t_s0: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_a2t_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_a2t_s1: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_a2t_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_a2t_s2: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_a2t_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_a2t_s3: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_a2t_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2a_s42: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2a_s42_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2a_s0: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2a_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2a_s1: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2a_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2a_s2: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2a_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2a_s3: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2a_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2t_s42: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2t_s42_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2t_s0: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2t_s0_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2t_s1: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2t_s1_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2t_s2: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2t_s2_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_obj_i2t_s3: {root: "${paths.checkpoint_root}/alphawise_n_ewc_obj_i2t_s3_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+    reverse:
+      bootstrap: {root: "${paths.bootstrap_root}/reverse", filename: null, phases: [0]}
+      # The reverse class order backs the N+EWC rows of Tables 10 and 12.
+      normal: {root: "${paths.external_checkpoint_root}/normal_reverse", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      ewc: {root: "${paths.external_checkpoint_root}/ewc_reverse", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}

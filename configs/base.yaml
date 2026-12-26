@@ -1,0 +1,144 @@
+# Base configuration. Every other file in configs/ is an overlay on this one.
+#
+# Every location here is either repository relative or supplied by an environment
+# variable. No site absolute path is ever committed. The environment variable names match
+# the ones alphawise/utils/paths.py already reads, so a machine that is set up for one is
+# set up for the other.
+#
+# Every key in this file is read by code or by an artifact config. Settings that look
+# configurable elsewhere but are fixed in code on purpose (the backbone, the
+# preprocessing, the checkpoint layout) are documented as comments in place of a block,
+# so an operator finds them here instead of a dead knob.
+
+paths:
+  data_root: "${env:ALPHAWISE_DATA_ROOT:-./data}"
+  assets_root: "${env:ALPHAWISE_ASSETS:-./assets}"
+  checkpoint_root: "${env:ALPHAWISE_CHECKPOINTS:-./checkpoints}"
+  bootstrap_root: "${env:ALPHAWISE_BOOTSTRAP:-${paths.checkpoint_root}/bootstrap}"
+  # Where the checkpoint registry reads the trained trajectories (normal, lwf, ewc, der,
+  # icarl, cclip). It defaults to the root training writes them to; point it at another
+  # copy to fuse or evaluate trajectories trained elsewhere without moving them.
+  external_checkpoint_root: "${env:ALPHAWISE_EXTERNAL_CHECKPOINTS:-${paths.checkpoint_root}}"
+  results_root: "${env:ALPHAWISE_RESULTS:-./results}"
+
+data:
+  root: "${paths.data_root}"
+  # Each AUDIOSET_* variable names one location (a split's images, wavs or segment csv,
+  # or the shared ontology) and overrides the layout under data_root.
+  ontology: "${env:AUDIOSET_ONT:-${paths.data_root}/ontology/ontology.json}"
+
+  train:
+    img_root: "${env:AUDIOSET_TRAIN_IMG:-${paths.data_root}/train/img}"
+    wav_root: "${env:AUDIOSET_TRAIN_WAV:-${paths.data_root}/train/wav}"
+    meta_csv: "${env:AUDIOSET_TRAIN_CSV:-${paths.data_root}/train/unbalanced_train_segments.csv}"
+
+  eval:
+    img_root: "${env:AUDIOSET_EVAL_IMG:-${paths.data_root}/eval/eval_img}"
+    wav_root: "${env:AUDIOSET_EVAL_WAV:-${paths.data_root}/eval/eval_wav}"
+    meta_csv: "${env:AUDIOSET_EVAL_CSV:-${paths.data_root}/eval/eval_segments.csv}"
+
+  # The clips the train split keeps, a file of clip ids, one per line (data/README.md): the
+  # training index of the phase-0 bootstrap, of N, EWC and LwF, and of every coefficient
+  # fit. configs/method/icarl.yaml, der.yaml and cclip.yaml name
+  # splits/train_clips_icarl_der_cclip.txt instead. A relative path is read under the
+  # configs directory; null keeps every clip found under the train roots. The eval split
+  # keeps every clip found.
+  train_clips: splits/train_clips_normal_ewc_lwf.txt
+  # Image and audio preprocessing is fixed in alphawise/data/audioset.py, and the CSV
+  # column layout in alphawise/data/clip_files.py, rather than configured here.
+
+continual:
+  num_phases: 8
+  classes_per_phase: 79
+  # null splits the ontology, in its file order, into consecutive phases of
+  # classes_per_phase classes, phase 0 first. A file instead names the classes of each
+  # phase: one line per phase, phase 0 first, the ontology ids of the phase separated by
+  # spaces, and num_phases lines in all. A relative path is read under the configs
+  # directory. The reverse class order reads the phases last to first either way.
+  phase_classes: null
+  # The class order selects the class-to-phase assignment and the phase 0 bootstrap. It
+  # never selects an architecture.
+  class_order: forward
+  memory:
+    # 840 is the paper setting. Any other budget is the same code path with a different number.
+    size: 840
+    # true replays the class-balanced memory of N, EWC and LwF (build_exemplars in
+    # alphawise/data/audioset.py). configs/method/icarl.yaml, der.yaml and cclip.yaml set
+    # false: at phase p, each of the p previous phases contributes its first size // p
+    # triplets in file order. The balanced memory is filled with two triplets of a class at a
+    # time, so an odd size leaves one slot empty.
+    balancing: true
+
+# The model has no configuration block on purpose. The architecture is fixed in
+# alphawise/models/factory.py: a tri-modal AudioCLIP whose audio branch replaces every
+# BatchNorm with GroupNorm(1, C). Running statistics have no meaning across continual
+# phases, and interpolating affine parameters whose paired statistics differ between two
+# checkpoints is undefined, so the GroupNorm variant is the only supported one and there
+# is deliberately no switch back. The code resolves the backbone weights as fixed
+# basenames (ViT_CLIP.pt, ESRNXFBSP.pt, bpe_simple_vocab_16e6.txt.gz) under
+# ALPHAWISE_ASSETS, or under assets/ in the repository. paths.assets_root is read only by
+# the input lists of the artifact configs.
+
+train:
+  epochs: 30
+  # Global across ranks: each of N ranks loads batch_size / N samples per step
+  # (alphawise.utils.dist.split_batch), and a batch size N does not divide is an error.
+  # The paper's runs use four ranks of 48 triplets each. The contrastive loss draws its
+  # negatives within a rank and EWC normalizes its Fisher by the per-rank batch, so another
+  # per-rank batch trains a different objective; the trainer prints a warning then.
+  batch_size: 192
+
+  # Training runs unseeded unless --seed is passed to python -m alphawise.train: the
+  # paper's endpoints were trained without a seed.
+
+  optimizer:
+    name: sgd
+    lr: 5.0e-5
+    momentum: 0.9
+    weight_decay: 5.0e-4
+    nesterov: true
+    # Unused by sgd. Declared so that an adamw overlay is a pure edit, never an insert.
+    betas: [0.9, 0.999]
+    # Optional second parameter group holding the three temperature scalars.
+    scale_group:
+      enabled: false
+      lr: 1.0e-6
+
+  scheduler:
+    # The schedule itself is a hardcoded ExponentialLR; gamma is its one live setting.
+    gamma: 0.96
+
+  freeze:
+    partial_training: false
+    text_freeze: false
+
+  dataloader:
+    num_workers: 8
+
+  ddp:
+    backend: nccl
+    timeout_s: 7200
+    find_unused_parameters: true
+    broadcast_buffers: false
+    static_graph: false
+
+  # Training writes ${paths.checkpoint_root}/<method>_<class order>/phase_<p>/
+  # model_weights_epoch_<epochs>.pth, and the phase-0 bootstrap (--method bootstrap)
+  # ${paths.bootstrap_root}/<class order>/phase_0/model_weights_epoch_<epochs>.pth. The
+  # layout is fixed in code because the checkpoint registry reads it.
+
+eval:
+  batch_size: 64
+  num_workers: 4
+  # The candidate pool the retrieval metrics are computed over. per_phase scores each
+  # phase against its own 79 classes and is the published protocol; cumulative scores
+  # against every class seen so far, a different protocol that gives different numbers.
+  pool: per_phase
+  # Below this sample count the YouTube id parser has silently dropped data, so the run
+  # aborts. A generated corpus is legitimately smaller and overrides this.
+  min_eval_samples: 7000
+  # The evaluation subset draw is seeded by the runner's --seed flag, default 42. There is
+  # no config key for it, so the seed a run used is always visible in its command line.
+
+results:
+  root: "${paths.results_root}"

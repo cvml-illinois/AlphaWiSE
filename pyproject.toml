@@ -1,0 +1,288 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alphawise"
+version = "1.0.0"
+description = "Adaptive weight interpolation for continual multimodal representation learning"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Sarthak Jain" },
+  { name = "Qiran Hu" },
+  { name = "Zhen Zhu" },
+  { name = "Yaoyao Liu" },
+]
+classifiers = [
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# Floors are behavioral, not cosmetic: each one is the oldest release in which an API this
+# package calls behaves as the published results require. The published runs used torch and
+# torchvision builds that have no PyPI equivalent, so uv.lock does not reproduce their
+# environment. The floors below are what the package requires, and uv.lock pins the versions
+# that uv sync and uv run install.
+dependencies = [
+  # 2.6 made weights_only=True the default of torch.load. Every checkpoint this package
+  # writes holds only tensors and Python primitives, so it loads under that default.
+  # torch.func.functional_call, which the fusion path is built on, needs >=2.0.
+  # Ceiling from torch.jit.load, which torch 2.16 removed. The checkpoint loaders call it
+  # because OpenAI distributes its CLIP checkpoints as TorchScript archives.
+  "torch>=2.6,<2.16",
+  # Only the v1 transforms API is used (Compose/Resize/CenterCrop/ToTensor/Normalize).
+  # 0.21 is the release paired with torch 2.6; pip picks the ABI-matched build.
+  "torchvision>=0.21",
+  # Ceiling from numba, pulled in transitively by librosa, which caps at numpy<2.5.
+  # Without it the first numpy 2.5 release makes this project unresolvable.
+  "numpy>=1.24,<2.5",
+  # The image pipeline passes the legacy Image.BICUBIC integer constant, restored as an
+  # alias in Pillow 9.4 and still present today.
+  "pillow>=10.0",
+  # Audio loading only: librosa.load(path, sr=44100, mono=True). soundfile is deliberately
+  # not listed; nothing calls it directly, and librosa requires it anyway.
+  "librosa>=0.10",
+  # One call: scipy.signal.get_window for the FBSP spectrogram window.
+  "scipy>=1.10",
+  "tqdm>=4.60",
+  # CLIP's BPE tokenizer: ftfy.fix_text plus regex's unicode character classes.
+  "ftfy>=6.0",
+  "regex>=2022.1.18",
+  # configs/ is YAML, so this is core even though the model code never touches it.
+  "pyyaml>=6.0",
+]
+
+[project.urls]
+Repository = "https://github.com/cvml-illinois/AlphaWiSE"
+Paper = "https://openreview.net/forum?id=S7Wo2EGOHt"
+
+[project.optional-dependencies]
+# Figure rendering. Nothing in the training or evaluation path imports matplotlib.
+figures = ["matplotlib>=3.7"]
+# The t-SNE figure. sklearn.manifold.TSNE is the only symbol used, and every call site
+# also plots, so this group supersets `figures`.
+analysis = ["matplotlib>=3.7", "scikit-learn>=1.3"]
+# The dev tools, including those that the checks of the Makefile use, are pinned exactly so that
+# every machine gets the same findings. sympy alone has no version. torch at its floor requires an
+# exact sympy release, and newer torch releases require a later one, so no exact pin here fits both.
+dev = [
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+  "import-linter==2.17",
+  "vulture==2.16",
+  "hypothesis==6.170.36",
+  "pytest==9.1.1",
+  "mutmut==3.10.0",
+  "sympy",
+  "types-PyYAML==6.0.12.20261206",
+]
+all = ["alphawise[analysis]"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["alphawise*"]
+exclude = ["configs*", "docs*", "experiments*", "results*", "scripts*", "tests*"]
+
+[tool.setuptools.package-data]
+alphawise = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+# The vendored upstream trees are kept close to their sources on purpose; linting them
+# would demand edits this repository deliberately does not make. See licenses/README.md.
+extend-exclude = [
+  "alphawise/models/clip",
+  "alphawise/models/esresnet",
+  "alphawise/models/audioclip.py",
+  "alphawise/models/__init__.py",
+  "alphawise/utils/simple_tokenizer.py",
+  "alphawise/utils/transforms.py",
+  "alphawise/_interfaces.py",
+  # Not vendored. The file is a list of bare names that only vulture reads.
+  "tests/vulture_whitelist.py",
+  # The changed copies of the code that `make mutation` writes.
+  "mutants",
+]
+
+[tool.ruff.lint]
+# Correctness rules only: undefined names, unused imports, syntax-level mistakes. Style
+# and modernization rules stay off so the gate never argues taste with a reproduction.
+select = ["E4", "E7", "E9", "F"]
+# E731/E741: one documented lambda and single-letter locals in metric code.
+ignore = ["E731", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# Package inits re-export their submodules' names.
+"**/__init__.py" = ["F401", "F403"]
+
+# Import rules of the package, checked by `make contracts`.
+[tool.importlinter]
+root_package = "alphawise"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The package imports nothing from experiments, scripts, or tests"
+type = "forbidden"
+source_modules = ["alphawise"]
+forbidden_modules = ["experiments", "scripts", "tests", "support"]
+
+[[tool.importlinter.contracts]]
+name = "Every top-level module has a layer"
+type = "layers"
+containers = ["alphawise"]
+exhaustive = true
+layers = [
+  "continual_audio", "continual_cls", "continual_clip",
+  "analysis | train", "eval | fusion", "data | models",
+  "utils", "config", "naming | _interfaces",
+]
+ignore_imports = ["alphawise.config -> alphawise.utils.checks"]
+
+[[tool.importlinter.contracts]]
+name = "Layer order of the lower modules, measured from their imports"
+type = "layers"
+layers = [
+  "alphawise.continual_audio", "alphawise.continual_cls", "alphawise.continual_clip",
+  "alphawise.analysis | alphawise.train", "alphawise.eval | alphawise.fusion", "alphawise.data | alphawise.models",
+  "alphawise.utils.simple_tokenizer | alphawise.utils.checkpoint",
+  "alphawise.utils.paths | alphawise.utils.dist | alphawise.utils.seed | alphawise.utils.transforms",
+  "alphawise.config", "alphawise.utils.checks", "alphawise.naming | alphawise._interfaces",
+]
+
+[[tool.importlinter.contracts]]
+name = "The portable blend imports only the shared stops"
+type = "forbidden"
+source_modules = ["alphawise.fusion.blend"]
+forbidden_modules = [
+  "alphawise.config", "alphawise.data", "alphawise.models", "alphawise.train", "alphawise.eval", "alphawise.analysis",
+  "alphawise.fusion.core", "alphawise.fusion.fit", "alphawise.fusion.wiseft",
+  "alphawise.continual_clip", "alphawise.continual_cls", "alphawise.continual_audio",
+  "numpy", "torchvision", "librosa", "yaml",
+]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Vendored code imports the rest of the package only at three reviewed places"
+type = "forbidden"
+source_modules = [
+  "alphawise.models.clip", "alphawise.models.esresnet", "alphawise.models.audioclip",
+  "alphawise.utils.simple_tokenizer", "alphawise.utils.transforms", "alphawise._interfaces",
+]
+forbidden_modules = [
+  "alphawise.analysis", "alphawise.config", "alphawise.continual_audio", "alphawise.continual_clip",
+  "alphawise.continual_cls", "alphawise.data", "alphawise.eval", "alphawise.fusion", "alphawise.naming",
+  "alphawise.train", "alphawise.models.factory", "alphawise.utils.checks", "alphawise.utils.dist",
+  "alphawise.utils.seed", "alphawise.utils.paths", "alphawise.utils.checkpoint",
+]
+allow_indirect_imports = true
+ignore_imports = [
+  "alphawise.models.audioclip -> alphawise.utils.checkpoint",
+  "alphawise.models.audioclip -> alphawise.utils.paths",
+  "alphawise.utils.simple_tokenizer -> alphawise.utils.paths",
+]
+
+# The dead-code scan, run by `make deadcode`. tests/vulture_whitelist.py lists the reviewed false
+# positives.
+[tool.vulture]
+min_confidence = 60
+paths = ["alphawise", "experiments", "scripts", "tests"]
+# The vendored trees, as in [tool.ruff] above.
+exclude = [
+  "alphawise/models/clip",
+  "alphawise/models/esresnet",
+  "alphawise/models/audioclip.py",
+  "alphawise/models/__init__.py",
+  "alphawise/utils/simple_tokenizer.py",
+  "alphawise/utils/transforms.py",
+  "alphawise/_interfaces.py",
+]
+
+# The type check of `make types`. Every module of alphawise is checked, and a function whose type
+# hints are missing or incomplete is an error. mypy also reads the type information that the
+# installed libraries ship, so its result is reproducible with the versions of uv.lock.
+[tool.mypy]
+files = ["alphawise"]
+python_version = "3.11"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# The vendored trees, as in [tool.ruff] above. mypy reads them for their types and reports nothing
+# in them.
+[[tool.mypy.overrides]]
+module = [
+  "alphawise.models.clip.*",
+  "alphawise.models.esresnet.*",
+  "alphawise.models.audioclip",
+  "alphawise.models",
+  "alphawise.utils.simple_tokenizer",
+  "alphawise.utils.transforms",
+  "alphawise._interfaces",
+]
+ignore_errors = true
+
+# Third-party packages that ship no type information, named one by one.
+[[tool.mypy.overrides]]
+module = ["torchvision.*", "sklearn.*", "tqdm.*"]
+ignore_missing_imports = true
+
+# The core modules hold the rules that every command relies on, and they are checked with the flags
+# of --strict. mypy applies `strict` to the whole run only, so the flags it stands for are written
+# out: the four that the block above sets for every module, and these ten. disallow_untyped_defs
+# stands in both, because tests/mutation_survivors.py finds this block by it.
+[[tool.mypy.overrides]]
+module = [
+  "alphawise.naming",
+  "alphawise.utils.checks",
+  "alphawise.config",
+  "alphawise.data.clip_files",
+  "alphawise.data.roots",
+  "alphawise.fusion.blend",
+]
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_decorators = true
+warn_return_any = true
+strict_equality = true
+extra_checks = true
+implicit_reexport = false
+
+# The mutation run of `make mutation`. mutmut makes one small change at a time to the files below and
+# runs the tests that call the changed function. A change that no test notices is a survivor.
+[tool.mutmut]
+source_paths = ["alphawise"]
+# The core modules, then the files of the other functions whose rules tests/properties states.
+# tests/mutation_survivors.py names these functions.
+only_mutate = [
+  "alphawise/naming.py",
+  "alphawise/utils/checks.py",
+  "alphawise/config.py",
+  "alphawise/data/clip_files.py",
+  "alphawise/data/roots.py",
+  "alphawise/fusion/blend.py",
+  "alphawise/data/audioset.py",
+  "alphawise/data/fusion_memory.py",
+  "alphawise/continual_cls/datasets.py",
+  "alphawise/utils/dist.py",
+]
+# What the tests read beside the package.
+also_copy = ["tests/", "configs/", "experiments/", "scripts/", "Makefile", "README.md"]
+# One test is left out by its name. It reads the source files and requires a help text for every
+# option. mutmut writes all its mutants into its copy of these files, and one mutant leaves out the
+# help text of an option, so the test would fail there in every run.
+pytest_add_cli_args = [
+  "-p",
+  "no:cacheprovider",
+  "--deselect",
+  "tests/library/test_utils_config.py::test_every_option_of_a_public_command_has_a_help_text",
+]
+# tests/paper is left out, since it checks the paper's configuration and not the rules of the code.
+pytest_add_cli_args_test_selection = ["tests/library", "tests/properties"]

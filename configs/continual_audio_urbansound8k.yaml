@@ -1,0 +1,38 @@
+# UrbanSound8K as a class-incremental audio benchmark on the paper's AudioCLIP (Table 5 of
+# the paper, Appendix J): 10 classes in 5 sessions of 2, following PACE (Li, Zhou and Wang,
+# ICLR 2026). Needs the official archive unpacked at <data_root>/urbansound8k/UrbanSound8K/
+# and the paper's phase-0 bootstrap at init_checkpoint, which
+# python -m alphawise.train --method bootstrap --class-order forward trains;
+# alphawise/continual_audio/train.py records why the bootstrap, not the bare assets, is the
+# pretrained AudioCLIP here (null selects the bare assets).
+#
+# Both roots and the bootstrap are relative to the repository root.
+# scripts/run_continual_audio.sh derives them from ALPHAWISE_DATA_ROOT, ALPHAWISE_RESULTS
+# and ALPHAWISE_BOOTSTRAP, the variables the audio pipeline honors; or pass
+# --set data_root=... --set output_root=... --set init_checkpoint=... on any command.
+
+benchmark: urbansound8k
+data_root: data/continual_audio
+output_root: results/continual_audio_urbansound8k
+init_checkpoint: checkpoints/bootstrap/forward/phase_0/model_weights_epoch_30.pth
+seed: 42
+num_workers: 8
+
+batch_size: 32
+epochs: 5
+optimizer: adam
+lr: 1.0e-5
+weight_decay: 0.0
+amp: false
+
+ewc_lambda: 1000.0
+fisher_batches: 50
+
+memory_size: 500
+current_draw: 200
+alpha_batch_size: 32
+alpha_lr: 1.0e-3
+alpha_epochs: 50
+init_alpha: 0.5
+
+eval_batch_size: 64

@@ -1,0 +1,7 @@
+# N + C-CLIP: parameter-efficient continual adaptation as the stability endpoint.
+includes: [fusion/_base.yaml, ../registry.yaml]
+fusion:
+  source:
+    un: {method: normal, root: "${checkpoints.registry.forward.normal.root}"}
+    reg: {method: cclip, root: "${checkpoints.registry.forward.cclip.root}"}
+

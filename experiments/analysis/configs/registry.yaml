@@ -1,0 +1,81 @@
+# Checkpoint registry of the experiments behind Sections 4.6 to 4.9 and Appendices F to K of
+# the paper. It loads on top of configs/checkpoints/registry_840.yaml, so every key of Tables 1
+# to 3 stays available, and adds the run directories the scripts of this folder write.
+#
+# Roots follow the rule of registry_840.yaml: a key's root is ${paths.checkpoint_root}/<key>_<class
+# order>, the --out-dir its command in experiments/analysis/README.md passes. Two
+# writers put several runs under one --out-dir: task_arithmetic.py writes lambda_<value>/ and
+# soup.py writes uniform/ and greedy/, so those keys read a subdirectory of <prefix>_<class order>.
+# The Table 19 trajectories are trained with --checkpoint-root ${paths.checkpoint_root}/<key>, under
+# which python -m alphawise.train writes <method>_<class order>.
+includes: [checkpoints/registry_840.yaml]
+
+checkpoints:
+  registry:
+    forward:
+      # Table 1, merging rules on the N+EWC checkpoints: task arithmetic at the scaling the
+      # fitting loss selects (lambda 0.75), TIES-Merging (density 0.2, scaling 1), Fisher-weighted
+      # averaging and MagMax's selection on the two task vectors. Tables 13 and 14 repeat them and
+      # add task arithmetic at lambda 0.25 and 1 and MagMax's protocol on the N trajectory.
+      taskarith_n_ewc_l025: {root: "${paths.checkpoint_root}/taskarith_n_ewc_forward/lambda_0.25", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      taskarith_n_ewc_l075: {root: "${paths.checkpoint_root}/taskarith_n_ewc_forward/lambda_0.75", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      taskarith_n_ewc_l1: {root: "${paths.checkpoint_root}/taskarith_n_ewc_forward/lambda_1", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      ties_n_ewc: {root: "${paths.checkpoint_root}/ties_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      fisher_n_ewc: {root: "${paths.checkpoint_root}/fisher_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      magmax_n_ewc: {root: "${paths.checkpoint_root}/magmax_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      magmax_seq_n: {root: "${paths.checkpoint_root}/magmax_seq_n_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 1, WiSE-FT with one learned global coefficient on the three main pairings
+      # (granularity.py --granularity global), also the learned rows of Tables 4, 8 and 9.
+      wiseft_learned_n_ewc: {root: "${paths.checkpoint_root}/wiseft_learned_n_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      wiseft_learned_n_lwf: {root: "${paths.checkpoint_root}/wiseft_learned_n_lwf_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      wiseft_learned_n_icarl: {root: "${paths.checkpoint_root}/wiseft_learned_n_icarl_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 4, the N+EWC fit with the coefficients tied by type and by layer, and one
+      # coefficient per scalar parameter (granularity.py). The tensor-wise row is alphawise_n_ewc.
+      granularity_type: {root: "${paths.checkpoint_root}/granularity_type_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      granularity_layer: {root: "${paths.checkpoint_root}/granularity_layer_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      granularity_element: {root: "${paths.checkpoint_root}/granularity_element_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 8, fixed global coefficients a = 0.1 to 0.9 on the N+EWC segment
+      # (configs/fusion/wiseft_half.yaml with fusion.alpha = a). a = 0 is the EWC endpoint and
+      # a = 0.5 is wiseft_n_ewc.
+      grid_n_ewc_a01: {root: "${paths.checkpoint_root}/grid_n_ewc_a01_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a02: {root: "${paths.checkpoint_root}/grid_n_ewc_a02_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a03: {root: "${paths.checkpoint_root}/grid_n_ewc_a03_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a04: {root: "${paths.checkpoint_root}/grid_n_ewc_a04_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a06: {root: "${paths.checkpoint_root}/grid_n_ewc_a06_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a07: {root: "${paths.checkpoint_root}/grid_n_ewc_a07_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a08: {root: "${paths.checkpoint_root}/grid_n_ewc_a08_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      grid_n_ewc_a09: {root: "${paths.checkpoint_root}/grid_n_ewc_a09_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Tables 10 and 12, further pairings fitted by python -m alphawise.fusion.fit with the
+      # overlays in configs/fusion/ of this folder, and the second fits of rule (iv) of
+      # Appendix G.5, started at the lower-loss endpoint: fusion.init_alpha 0.99 for an N
+      # endpoint (initn), 0.01 for an EWC endpoint (initreg).
+      alphawise_n_der: {root: "${paths.checkpoint_root}/alphawise_n_der_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_cclip: {root: "${paths.checkpoint_root}/alphawise_n_cclip_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_lwf_ewc: {root: "${paths.checkpoint_root}/alphawise_lwf_ewc_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_initreg: {root: "${paths.checkpoint_root}/alphawise_n_ewc_initreg_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_icarl_initn: {root: "${paths.checkpoint_root}/alphawise_n_icarl_initn_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_der_initn: {root: "${paths.checkpoint_root}/alphawise_n_der_initn_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_cclip_initn: {root: "${paths.checkpoint_root}/alphawise_n_cclip_initn_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_lwf_ewc_initreg: {root: "${paths.checkpoint_root}/alphawise_lwf_ewc_initreg_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 14, the uniform and the greedy soup of the six phase-p checkpoints (soup.py).
+      soup_uniform6: {root: "${paths.checkpoint_root}/soup_forward/uniform", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      soup_greedy6: {root: "${paths.checkpoint_root}/soup_forward/greedy", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 15, the N+EWC fit at other memory budgets (fusion.data.memory_size), at 150
+      # epochs (memory_*) and with the optimizer updates of the 840 fit (memory_matched_*,
+      # matched_updates.py). The 840 row is alphawise_n_ewc.
+      memory_n_ewc_m84: {root: "${paths.checkpoint_root}/memory_n_ewc_m84_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_n_ewc_m210: {root: "${paths.checkpoint_root}/memory_n_ewc_m210_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_n_ewc_m420: {root: "${paths.checkpoint_root}/memory_n_ewc_m420_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_n_ewc_m1680: {root: "${paths.checkpoint_root}/memory_n_ewc_m1680_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_matched_n_ewc_m84: {root: "${paths.checkpoint_root}/memory_matched_n_ewc_m84_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_matched_n_ewc_m210: {root: "${paths.checkpoint_root}/memory_matched_n_ewc_m210_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      memory_matched_n_ewc_m420: {root: "${paths.checkpoint_root}/memory_matched_n_ewc_m420_forward", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      # Table 19, a single EWC run at 64 epochs per phase and its 30-epoch control under the same
+      # training code and seed (python -m alphawise.train).
+      budget_ewc_e30: {root: "${paths.checkpoint_root}/budget_ewc_e30/ewc_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+      budget_ewc_e64: {root: "${paths.checkpoint_root}/budget_ewc_e64/ewc_forward", filename: null, phases: [1, 2, 3, 4, 5, 6, 7]}
+    reverse:
+      # Tables 10 and 12, N+EWC in the reverse class order, fitted from 0.5 and refitted under
+      # rule (iv) from the EWC endpoint.
+      alphawise_n_ewc: {root: "${paths.checkpoint_root}/alphawise_n_ewc_reverse", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}
+      alphawise_n_ewc_initreg: {root: "${paths.checkpoint_root}/alphawise_n_ewc_initreg_reverse", filename: "${checkpoints.alphawise_filename}", phases: [1, 2, 3, 4, 5, 6, 7]}

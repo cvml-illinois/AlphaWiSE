@@ -1,0 +1,6 @@
+# LwF + EWC: both endpoints regularized, LwF in the plastic slot.
+includes: [fusion/_base.yaml, ../registry.yaml]
+fusion:
+  source:
+    un: {method: lwf, root: "${checkpoints.registry.forward.lwf.root}"}
+    reg: {method: ewc, root: "${checkpoints.registry.forward.ewc.root}"}

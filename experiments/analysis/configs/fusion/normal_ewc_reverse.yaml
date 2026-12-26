@@ -1,0 +1,8 @@
+# N + EWC under the reverse class order.
+includes: [fusion/_base.yaml, ../registry.yaml]
+fusion:
+  source:
+    un: {method: normal, root: "${checkpoints.registry.reverse.normal.root}"}
+    reg: {method: ewc, root: "${checkpoints.registry.reverse.ewc.root}"}
+continual:
+  class_order: reverse

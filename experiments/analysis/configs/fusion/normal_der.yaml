@@ -1,0 +1,8 @@
+# N + DER: the dynamically expandable representation of Yan et al. (2021), configured as in
+# Appendix E.1 of the paper, as the stability endpoint.
+includes: [fusion/_base.yaml, ../registry.yaml]
+fusion:
+  source:
+    un: {method: normal, root: "${checkpoints.registry.forward.normal.root}"}
+    reg: {method: der, root: "${checkpoints.registry.forward.der.root}"}
+

@@ -1,0 +1,28 @@
+method:
+  name: ewc
+  ewc:
+    # The settings of the paper's EWC endpoint. Appendix E gives the batches, the weights,
+    # the bounds and the penalty; the Fisher diagonal is estimated at the previous phase's
+    # weights from at most fisher_batches batches per rank of this phase's training loader,
+    # as the summed squared gradients over the per-rank batch size (48 on four ranks at the
+    # global batch 192), plus fisher_eps and capped at fisher_clamp_max; the penalty is
+    # scaling * sum F (theta - theta_prev)^2, without a factor 1/2.
+    scaling: 0.8
+    fisher_batches: 64
+    fisher_eps: 1.0e-3
+    fisher_clamp_max: 1.0e+4
+
+# EWC, like DER, replaces the project-standard SGD with AdamW.
+train:
+  optimizer:
+    name: adamw
+    lr: 5.0e-5
+    betas: [0.9, 0.999]
+    weight_decay: 0.01
+    # The logit-scale group's weight decay is fixed at 0.0 in the loop, not configured.
+    scale_group:
+      enabled: true
+      lr: 1.0e-6
+  ddp:
+    # The penalty reads the parameters outside the wrapped forward, which DDP accepts only on a static graph.
+    static_graph: true

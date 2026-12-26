@@ -1,0 +1,27 @@
+method:
+  name: cclip
+  cclip:
+    lora_rank: 16
+    lora_alpha: 32
+    lora_dropout: 0.1
+    # End of phase merge of the adapter back into the frozen backbone.
+    merge_alpha: 0.5
+    ckc_lambda: 1.0
+    ckc_tau: 0.07
+    projector_hidden: 512
+
+train:
+  freeze:
+    # The adapter decides what is frozen, so the global switch must stay off.
+    partial_training: false
+
+# Training data: the clips of configs/splits/train_clips_icarl_der_cclip.txt, and the memory
+# without class balancing. With every listed clip on disk, phases 1 to 7 hold 7,962 / 2,007 /
+# 1,845 / 2,453 / 1,324 / 1,105 / 1,735 training triplets, each including the 840 replayed
+# exemplars. --set data.train_clips=splits/train_clips_normal_ewc_lwf.txt trains on the clips
+# of N, EWC and LwF instead: 187,210 / 34,102 / 27,340 / 41,408 / 14,873 / 9,028 / 28,150.
+data:
+  train_clips: splits/train_clips_icarl_der_cclip.txt
+continual:
+  memory:
+    balancing: false

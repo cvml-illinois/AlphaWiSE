@@ -1,0 +1,21 @@
+# The exemplar memory the phase loader replays, the contrastive loss as the training loss,
+# and the optimizer and schedule of N (configs/base.yaml), as in the paper's Appendix E.
+method:
+  name: icarl
+  icarl:
+    # true adds a binary cross-entropy distillation toward a frozen copy of the previous
+    # phase's model, from distill_start_phase on, weighted by distill_lambda.
+    distillation: false
+    distill_lambda: 1.0
+    distill_start_phase: 2
+
+# Training data: the clips of configs/splits/train_clips_icarl_der_cclip.txt, and the memory
+# without class balancing. With every listed clip on disk, phases 1 to 7 hold 7,962 / 2,007 /
+# 1,845 / 2,453 / 1,324 / 1,105 / 1,735 training triplets, each including the 840 replayed
+# exemplars. --set data.train_clips=splits/train_clips_normal_ewc_lwf.txt trains on the clips
+# of N, EWC and LwF instead: 187,210 / 34,102 / 27,340 / 41,408 / 14,873 / 9,028 / 28,150.
+data:
+  train_clips: splits/train_clips_icarl_der_cclip.txt
+continual:
+  memory:
+    balancing: false

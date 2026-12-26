@@ -1,0 +1,15 @@
+# The shared phase-0 bootstrap of a class order: the pretrained backbone fine-tuned on the
+# phase-0 classes with no continual-learning term. Train it once per class order with
+#   python -m alphawise.train --method bootstrap --class-order forward
+# It is written to ${paths.bootstrap_root}/<class order>/phase_0/, where phase 1 of every
+# trajectory and the bootstrap entries of configs/checkpoints/registry_840.yaml read it.
+# When a bootstrap already exists there, or wherever the configuration resolves it, the
+# run stops and names the file; --overwrite-bootstrap replaces it.
+# The recipe is that of N, the train block of configs/base.yaml: every weight trainable,
+# SGD at 5e-5 with momentum 0.9, Nesterov and weight decay 5e-4, decay 0.96 per epoch, 30
+# epochs, global batch 192. Phase 0 replays no exemplars and trains on the clips of
+# configs/splits/train_clips_normal_ewc_lwf.txt (data.train_clips of configs/base.yaml):
+# 188,645 triplets in the forward class order and 27,310 in the reverse one. A train key
+# set in this file overrides the base block for phase 0 only.
+method:
+  name: normal
